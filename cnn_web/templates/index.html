@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Deteksi Hewan</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            color: #333;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 2.5rem;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+
+        h1 { margin-top: 0; margin-bottom: 20px; color: #4a4a4a; font-size: 1.8rem; }
+
+        .upload-area {
+            border: 3px dashed #cfcfcf;
+            padding: 20px;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: 0.3s;
+            background: #fdfdfd;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .upload-area:hover { border-color: #667eea; background: #f0f4ff; }
+
+        input[type="file"] { display: none; }
+
+        #image-preview {
+            max-width: 100%;
+            max-height: 300px;
+            width: auto;
+            height: auto;
+            border-radius: 10px;
+            display: none; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            object-fit: contain;
+        }
+
+        .btn-predict {
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-weight: 600;
+            font-size: 1rem;
+            margin-top: 25px;
+            cursor: pointer;
+            width: 100%;
+            transition: 0.3s;
+            box-shadow: 0 5px 15px rgba(118, 75, 162, 0.4);
+        }
+
+        .btn-predict:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(118, 75, 162, 0.6); }
+
+        #result-area { margin-top: 25px; min-height: 50px; }
+        
+        .loading {
+            display: inline-block;
+            width: 30px; height: 30px;
+            border: 4px solid rgba(0,0,0,0.1);
+            border-radius: 50%;
+            border-top-color: #667eea;
+            animation: spin 1s ease-in-out infinite;
+            display: none;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .result-box {
+            background-color: #eef2ff;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 5px solid #667eea;
+        }
+
+        .result-text { font-size: 1.4rem; font-weight: 800; color: #333; margin-bottom: 5px; }
+        .confidence-text { font-size: 0.9rem; color: #666; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h1>Deteksi Gambar</h1>
+        <h1>🐶 vs 🐱</h1>
+        
+        <form id="upload-form">
+            <label for="file-input" class="upload-area">
+                <div id="placeholder-text">
+                    <span style="font-size: 2rem;">📁</span><br>
+                    <span style="font-weight: 600; color: #888;">Klik Upload Gambar</span>
+                </div>
+                <img id="image-preview" src="" alt="Preview">
+            </label>
+            <input type="file" id="file-input" name="file" accept="image/*" required>
+            
+            <button type="submit" class="btn-predict">🔍 Analisis Gambar</button>
+        </form>
+
+        <div id="result-area">
+            <div class="loading" id="loader"></div>
+            <div id="result-content"></div>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('file-input');
+        const previewImg = document.getElementById('image-preview');
+        const placeholderText = document.getElementById('placeholder-text');
+        const form = document.getElementById('upload-form');
+        const loader = document.getElementById('loader');
+        const resultContent = document.getElementById('result-content');
+
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewImg.src = e.target.result;
+                    previewImg.style.display = 'block';
+                    placeholderText.style.display = 'none';
+                }
+                reader.readAsDataURL(file);
+                resultContent.innerHTML = ''; 
+            }
+        });
+
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault(); 
+            const formData = new FormData(form);
+            
+            loader.style.display = 'inline-block';
+            resultContent.innerHTML = '';
+            
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                loader.style.display = 'none';
+
+                if (data.success) {
+                    resultContent.innerHTML = `
+                        <div class="result-box">
+                            <div class="result-text">${data.label}</div>
+                            <div class="confidence-text">Yakin ${data.confidence}</div>
+                        </div>
+                    `;
+                } else {
+                    resultContent.innerHTML = `<div style="color:red">Error: ${data.error}</div>`;
+                }
+            } catch (error) {
+                loader.style.display = 'none';
+                resultContent.innerHTML = `<div style="color:red">Server Error</div>`;
+            }
+        });
+    </script>
+</body>
+</html>
